@@ -157,7 +157,10 @@ class PaymentTransaction(Document):
 		self._lock_for_update(pr_name)
 		self.reload()
 		if self.status in OPEN_STATES:
-			self.db_set("status", target_status)
+			values = {"status": target_status}
+			if target_status in CLOSED_STATES:
+				values["next_check_at"] = None
+			self.db_set(values)
 			update_integration_request(self, target_status)
 			self.publish_update()
 		return self.status
@@ -179,20 +182,9 @@ class PaymentTransaction(Document):
 		self.publish_update()
 		return self.status
 
-	def _emit_paid_realtime(self):
-		payload = {
-			"name": self.name,
-			"provider_reference": self.provider_reference,
-			"payment_request": self.payment_request,
-		}
-		for event in ("payment_transaction_paid", "qr_payment_paid"):
-			self._publish(event, payload)
-
 	def publish_update(self):
 		"""Tell open QR windows about a scan or a status change."""
-		self._publish("payment_transaction_update", self.as_client_dict())
-
-	def _publish(self, event: str, payload: dict):
+		event, payload = "payment_transaction_update", self.as_client_dict()
 		if self.owner:
 			frappe.publish_realtime(event, payload, user=self.owner, after_commit=True)
 		frappe.publish_realtime(event, payload, doctype=self.doctype, docname=self.name, after_commit=True)
@@ -237,8 +229,9 @@ class PaymentTransaction(Document):
 			result = self._query_provider()
 		except GatewayError:
 			frappe.log_error(title=f"Payment Transaction status check failed for {self.name}")
-			if not late_notice:
-				self._retry_later()
+			if late_notice:
+				return self._recheck_late_notice()
+			self._retry_later()
 			return self.status
 		if result and result.status == PAID:
 			if result.amount is None and self.payment_notice_amount:
@@ -246,8 +239,14 @@ class PaymentTransaction(Document):
 				result.amount = self.payment_notice_amount
 			return self.apply_status(result)
 		if late_notice:
-			return self.status
+			return self._recheck_late_notice()
 		return self._close_unpaid()
+
+	def _recheck_late_notice(self) -> str:
+		# The provider's report can lag its notice: a closed QR is asked once more, as an open one is.
+		recheck_at = add_to_date(get_datetime(self.payment_notice_at), seconds=NOTICE_RECHECK_SECONDS)
+		self.db_set("next_check_at", recheck_at if now_datetime() < recheck_at else None)
+		return self.status
 
 	def _retry_later(self):
 		self._transition_open_status(VERIFICATION_PENDING)
@@ -318,15 +317,11 @@ class PaymentTransaction(Document):
 		}
 
 	def as_display_dict(self) -> dict:
-		"""Return client-safe display payload including rendered QR SVG and capabilities."""
-		client = self.get_client()
+		"""Return the client-safe payload with the rendered QR code."""
 		return self.as_client_dict() | {
 			"svg": qr_svg(self.qr_string) if self.qr_string else "",
 			"qr_string": self.qr_string,
 			"account_label": self.payment_gateway or self.gateway_controller,
-			"listener_url": self.listener_url,
-			"takes_customer_tokens": client.takes_customer_tokens,
-			"supports_status_poll": client.capabilities.status_poll,
 		}
 
 

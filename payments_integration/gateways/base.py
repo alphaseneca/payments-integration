@@ -32,14 +32,10 @@ NEEDS_REVIEW = "Needs Review"
 
 OPEN_STATES = (CREATED, INITIATED, PENDING, VERIFICATION_PENDING)
 RETRYABLE_STATES = (FAILED, EXPIRED)
-TERMINAL_STATES = (PAID, CANCELLED)
 # Closed QR codes can still be paid late, until the provider stops accepting them.
 CLOSED_STATES = (EXPIRED, CANCELLED)
 
-# Payment instrument classifications.
 DYNAMIC_QR = "DQR"  # Merchant-Presented Dynamic QR
-CUSTOMER_QR = "CPQR"  # Consumer-Presented QR (deferred)
-NFC = "NFC"  # EMV Contactless / NFC (deferred)
 
 DEFAULT_TIMEOUT = 20
 # Every QR code is payable for 2 minutes. Fonepay refuses a QR code as expired after 2 minutes
@@ -49,15 +45,6 @@ QR_VALIDITY_MINUTES = 2
 
 class GatewayError(frappe.ValidationError):
 	"""Raised when a payment provider rejects a request or cannot be reached."""
-
-
-@dataclass(frozen=True)
-class ProviderCapabilities:
-	dynamic_qr: bool = True
-	status_poll: bool = False
-	callback: bool = False
-	customer_presented_qr: bool = False
-	nfc: bool = False
 
 
 @dataclass
@@ -95,8 +82,6 @@ class PaymentProvider(ABC):
 
 	provider_name: str = ""
 	supported_currencies: tuple[str, ...] = ("NPR",)
-	capabilities: ProviderCapabilities = ProviderCapabilities()
-	takes_customer_tokens: bool = False
 	# Payment Transaction field that get_status looks the payment up by.
 	status_reference_field: str = "provider_reference"
 

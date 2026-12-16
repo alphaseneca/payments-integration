@@ -52,6 +52,9 @@ override_doctype_dashboards = {
 page_renderer = ["payments_integration.gateways.nepalpay.ConfirmPaymentPage"]
 
 scheduler_events = {
+	"daily": [
+		"payments_integration.payments_integration.doctype.payment_transaction.settlement.hold_payments_on_no_sale"
+	],
 	"cron": {
 		# Starts the QR listener again after a worker restart; it asks no provider.
 		"* * * * *": [

@@ -2,7 +2,7 @@
 
 import frappe
 from frappe import _
-from frappe.utils import flt, getdate, now_datetime
+from frappe.utils import add_days, flt, getdate, now_datetime
 
 from payments_integration.gateways.base import NEEDS_REVIEW, PAID
 from payments_integration.payments_integration.doctype.payment_transaction.helpers import (
@@ -33,7 +33,6 @@ def apply_paid(tx, result, *, closed: bool = False) -> None:
 		_hold_for_review(tx, problem, details)
 		return
 	tx.db_set("status", PAID)
-	tx._emit_paid_realtime()
 
 
 def _settlement_problem(tx, result, closed: bool) -> str | None:
@@ -97,6 +96,28 @@ def _hold_for_review(tx, problem: str, details: str | None = None) -> None:
 		reference_doctype=tx.doctype,
 		reference_name=tx.name,
 	)
+
+
+def hold_payments_on_no_sale():
+	"""Daily: a till payment that is on no sale a day after it was paid needs an accountant.
+
+	The customer may have paid by QR after the cashier closed the sale another way, or the
+	sale was cancelled; the money is in the bank either way and must be allocated or refunded.
+	"""
+	names = frappe.get_all(
+		"Payment Transaction",
+		filters={
+			"status": PAID,
+			"payment_request": ("is", "not set"),
+			"reference_name": ("is", "not set"),
+			"paid_at": ("<", add_days(now_datetime(), -1)),
+		},
+		pluck="name",
+	)
+	for name in names:
+		_hold_for_review(
+			frappe.get_doc("Payment Transaction", name), _("The payment was received but is on no sale.")
+		)
 
 
 def _settle_payment_request(tx, pr) -> str | None:

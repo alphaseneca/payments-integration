@@ -14,7 +14,13 @@ from frappe.utils.background_jobs import enqueue, is_job_enqueued
 from frappe.utils.data import validate_egress_url
 from websockets.asyncio.client import connect
 
-from payments_integration.gateways.base import NOTICE_PAID, NOTICE_REFUSED, NOTICE_SCANNED, OPEN_STATES
+from payments_integration.gateways.base import (
+	CLOSED_STATES,
+	NOTICE_PAID,
+	NOTICE_REFUSED,
+	NOTICE_SCANNED,
+	OPEN_STATES,
+)
 
 JOB_ID = "payments_integration_qr_listener"
 # The job ends after this; the scheduled ensure_listener starts the next one.
@@ -84,17 +90,24 @@ async def _listen():
 
 
 def _watched_transactions() -> list:
-	"""Open QR codes that have a listener URL or a check to come."""
-	rows = frappe.get_all(
+	"""Open QR codes that have a listener URL or a check to come, and closed QR codes whose
+	late payment notice is to be checked again."""
+	fields = ["name", "status", "listener_url", "next_check_at"]
+	rows = frappe.get_all("Payment Transaction", filters={"status": ("in", OPEN_STATES)}, fields=fields)
+	late = frappe.get_all(
 		"Payment Transaction",
-		filters={"status": ("in", OPEN_STATES)},
-		fields=["name", "listener_url", "next_check_at"],
+		filters={
+			"status": ("in", CLOSED_STATES),
+			"payment_notice_at": ("is", "set"),
+			"next_check_at": ("is", "set"),
+		},
+		fields=fields,
 	)
-	return [row for row in rows if row.listener_url or row.next_check_at]
+	return [row for row in rows if row.listener_url or row.next_check_at] + late
 
 
 def _sync_sockets(sockets: dict, rows: list, notices: asyncio.Queue):
-	wanted = {row.name: row.listener_url for row in rows if row.listener_url}
+	wanted = {row.name: row.listener_url for row in rows if row.listener_url and row.status in OPEN_STATES}
 	for name in set(sockets) - set(wanted):
 		sockets.pop(name).cancel()
 	for name, url in wanted.items():
@@ -116,6 +129,7 @@ def _allowed_url(name: str, url: str) -> bool:
 
 async def _read_socket(name: str, url: str, notices: asyncio.Queue):
 	"""Pass every message on; connect again after a drop while the QR code is open."""
+	logged = False
 	while True:
 		try:
 			async with connect(url, open_timeout=10, max_size=2**16) as socket:
@@ -124,7 +138,10 @@ async def _read_socket(name: str, url: str, notices: asyncio.Queue):
 		except asyncio.CancelledError:
 			raise
 		except Exception:
-			pass
+			# Once per QR code: without notices, payments wait for the expiry check.
+			if not logged:
+				frappe.log_error(title=f"Payment notices unavailable for Payment Transaction {name}")
+				logged = True
 		await asyncio.sleep(RECONNECT_SECONDS)
 
 

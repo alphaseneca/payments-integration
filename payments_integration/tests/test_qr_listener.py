@@ -141,6 +141,39 @@ class TestDueChecks(PaymentsTestCase):
 		# Long after the expiry the listener stops; the Refresh Payment Status button remains.
 		self.assertIsNone(payment.next_check_at)
 
+	def test_late_notice_on_a_closed_qr_is_checked_once_more(self):
+		# The provider's report can lag its notice, for a closed QR code as for an open one.
+		payment = issued_payment(100)
+		payment.db_set("status", "Cancelled")
+		payment.record_payment_notice(100)
+		with patch(FONEPAY_POST, return_value=UNPAID):
+			self.assertEqual(payment.run_due_check(), "Cancelled")
+		self.assertAlmostEqual(
+			seconds_between(payment.next_check_at, payment.payment_notice_at), NOTICE_RECHECK_SECONDS
+		)
+		self.assertIn(payment.name, [row.name for row in qr_listener._watched_transactions()])
+
+		payment.db_set("payment_notice_at", add_to_date(now_datetime(), seconds=-NOTICE_RECHECK_SECONDS))
+		with patch(FONEPAY_POST, return_value=PAID):
+			# Paid after its QR code was closed: held for an accountant, never lost.
+			self.assertEqual(payment.run_due_check(), "Needs Review")
+		self.assertNotIn(payment.name, [row.name for row in qr_listener._watched_transactions()])
+
+	def test_late_notice_not_confirmed_twice_is_dropped(self):
+		payment = issued_payment(100)
+		payment.db_set("status", "Expired")
+		payment.record_payment_notice(100)
+		payment.db_set("payment_notice_at", add_to_date(now_datetime(), seconds=-NOTICE_RECHECK_SECONDS))
+		with patch(FONEPAY_POST, return_value=UNPAID):
+			self.assertEqual(payment.run_due_check(), "Expired")
+		self.assertIsNone(payment.next_check_at)
+
+	def test_closing_a_qr_ends_its_checks(self):
+		payment = issued_payment()
+		payment._transition_open_status("Cancelled")
+		self.assertIsNone(payment.next_check_at)
+		self.assertNotIn(payment.name, [row.name for row in qr_listener._watched_transactions()])
+
 	def test_closed_qr_is_not_checked(self):
 		payment = issued_payment()
 		payment.db_set("status", "Cancelled")

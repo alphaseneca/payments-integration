@@ -31,7 +31,6 @@ from payments_integration.gateways.base import (
 	IssuedQR,
 	PaymentProvider,
 	PaymentStatus,
-	ProviderCapabilities,
 	format_amount,
 )
 
@@ -78,8 +77,6 @@ def sign(private_key, *values, separator: str = ",") -> str:
 
 class NepalPayProvider(PaymentProvider):
 	provider_name = NEPALPAY
-	capabilities = ProviderCapabilities(dynamic_qr=True, status_poll=True, callback=True)
-	takes_customer_tokens = False
 	# The report is queried by the validationTraceId NCHL returned with the QR.
 	status_reference_field = "gateway_reference"
 
@@ -231,9 +228,6 @@ def _is_paid(record: dict) -> bool:
 	)
 
 
-NepalPayClient = NepalPayProvider
-
-
 def _authorised(settings_doc) -> bool:
 	header = (
 		getattr(frappe.local, "nepalpay_authorization", None)
@@ -317,7 +311,7 @@ def confirm_payment():
 	applied = doc.run_due_check()
 	if applied == PAID:
 		return _reply(settings_doc, data, "SUCCESS", "Payment received")
-	if applied in OPEN_STATES:
+	if applied in OPEN_STATES or doc.next_check_at:
 		# The report does not show the payment yet; it is asked again in 30 seconds.
 		return _reply(settings_doc, data, "SUCCESS", "Payment notice received, verification pending")
 	return _reply(settings_doc, data, "FAILED", f"Payment could not be settled: transaction is {applied}")

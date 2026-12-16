@@ -18,7 +18,10 @@ from payments_integration.gateways.base import GatewayError, alphanumeric
 from payments_integration.payments_integration.doctype.payment_transaction import (
 	payment_transaction as pay_tx,
 )
-from payments_integration.payments_integration.doctype.payment_transaction import qr_listener
+from payments_integration.payments_integration.doctype.payment_transaction import (
+	qr_listener,
+	settlement,
+)
 from payments_integration.tests.utils import (
 	FONEPAY_CONFIG,
 	FONEPAY_NAME,
@@ -525,8 +528,9 @@ class TestPaymentRequestWorkflow(PaymentsTestCase):
 		calls = [(call.args, call.kwargs) for call in publish.call_args_list]
 		self.assertTrue(
 			any(
-				args[0] == "qr_payment_paid"
+				args[0] == "payment_transaction_update"
 				and args[1].get("name") == tx3["name"]
+				and args[1].get("status") == "Paid"
 				and kw.get("user") == "Administrator"
 				and kw.get("after_commit") is True
 				for args, kw in calls
@@ -534,7 +538,8 @@ class TestPaymentRequestWorkflow(PaymentsTestCase):
 		)
 		self.assertTrue(
 			any(
-				args[0] == "payment_transaction_paid"
+				args[0] == "payment_transaction_update"
+				and args[1].get("status") == "Paid"
 				and kw.get("doctype") == "Payment Request"
 				and kw.get("docname") == pr2.name
 				and kw.get("after_commit") is True
@@ -1322,6 +1327,21 @@ class TestPaymentsAppCoexistence(PaymentsTestCase):
 
 
 class TestReceivedPaymentsAreKept(PaymentsTestCase):
+	def test_till_payment_on_no_sale_a_day_later_needs_review(self):
+		def paid(paid_at, **values):
+			payment = issued_payment()
+			payment.db_set({"status": "Paid", "paid_at": paid_at, **values})
+			return payment
+
+		day_old = add_to_date(now_datetime(), days=-2)
+		forgotten = paid(day_old)
+		on_a_sale = paid(day_old, reference_doctype="POS Invoice", reference_name="_Test POS Sale")
+		just_paid = paid(now_datetime())
+
+		settlement.hold_payments_on_no_sale()
+		for payment, expected in ((forgotten, "Needs Review"), (on_a_sale, "Paid"), (just_paid, "Paid")):
+			self.assertEqual(frappe.db.get_value("Payment Transaction", payment.name, "status"), expected)
+
 	def _pr_qr(self, amount=300):
 		invoice = make_invoice(amount)
 		pr = create_payment_request(invoice, payment_gateway=FONEPAY_PG, submit=True)

@@ -24,7 +24,6 @@ from payments_integration.gateways.base import (
 	PaymentNotice,
 	PaymentProvider,
 	PaymentStatus,
-	ProviderCapabilities,
 	alphanumeric,
 	format_amount,
 )
@@ -41,8 +40,6 @@ def sign(secret: str, *values) -> str:
 
 class FonepayProvider(PaymentProvider):
 	provider_name = FONEPAY
-	capabilities = ProviderCapabilities(dynamic_qr=True, status_poll=True, callback=False)
-	takes_customer_tokens = False
 
 	def __init__(self, settings_doc):
 		super().__init__(settings_doc)
@@ -153,6 +150,3 @@ class FonepayProvider(PaymentProvider):
 
 def _is_true(value) -> bool:
 	return value is True or str(value).strip().lower() in ("true", "1")
-
-
-FonepayClient = FonepayProvider

@@ -92,6 +92,7 @@ only when a check is due:
 | Event | Check |
 |---|---|
 | Payment notice (Fonepay WebSocket, NCHL confirmation) | At once. If the provider does not confirm it, once more 30 seconds later, then the QR code is cancelled. |
+| Payment notice for a QR code already closed (NCHL confirmation) | The same two checks. A confirmed payment is settled through its Payment Request, or else held as Needs Review. |
 | QR scanned (Fonepay WebSocket) | Once, 2 minutes after the scan. Not paid: the QR code is cancelled. |
 | Payment refused in the customer's app | None. The QR code can be scanned again. |
 | No notice at all | Once, at the QR code's expiry. Not paid: the QR code expires. |
@@ -119,6 +120,8 @@ and one Error Log. No Payment Entry is made. This happens when:
 - the Payment Request is cancelled, already paid, in another currency, or now has a
   different outstanding amount (ERPNext would record the whole outstanding amount);
 - a closed POS QR code is paid late, when the sale has already moved on;
+- a payment taken at the till is still on no sale a day after it was paid (checked daily),
+  for example because the cashier closed the sale another way or the sale was cancelled;
 - ERPNext refuses the Payment Entry.
 
 An Accounts User then records the payment by hand (Payment Entry with the transaction
