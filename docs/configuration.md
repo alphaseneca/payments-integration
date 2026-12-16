@@ -36,7 +36,6 @@ company.
 | Environment | `Sandbox` or `Production` |
 | Base URL | Fonepay HTTPS Dynamic QR API base URL |
 | Merchant ID | Merchant code issued by Fonepay |
-| QR Validity (Minutes) | Minimum 5 minutes before an unpaid dynamic QR expires |
 | API Username / API Password | Merchant API credentials |
 | Merchant Secret | HMAC-SHA512 signing key from the Fonepay merchant portal |
 
@@ -81,6 +80,10 @@ NCHL's request (NCHL's public certificate) and NCHL's WebSocket (its username, A
 token and public key). Until then, NepalPay shows no "scanned" status.
 
 ## How payments are confirmed
+
+Every QR code, Fonepay or NepalPay, is payable for 2 minutes. Fonepay's apps report a QR code
+as expired after 2 minutes (Fonepay support, 2026-12-17; neither provider's specification states
+a validity). This is fixed, not a setting.
 
 The provider is never polled. One background job (on the `short` queue) runs while any
 QR code is open, listens to the providers' notices, and asks a provider for the status

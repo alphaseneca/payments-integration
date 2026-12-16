@@ -64,6 +64,11 @@ class TestFonepayNotices(PaymentsTestCase):
 
 
 class TestDueChecks(PaymentsTestCase):
+	def test_fonepay_qr_expires_2_minutes_after_it_is_issued(self):
+		payment = issued_payment()
+		seconds = (get_datetime(payment.expires_at) - get_datetime(payment.creation)).total_seconds()
+		self.assertAlmostEqual(seconds, 120, delta=5)
+
 	def test_issued_qr_is_checked_once_at_expiry(self):
 		payment = issued_payment()
 		self.assertEqual(get_datetime(payment.next_check_at), get_datetime(payment.expires_at))

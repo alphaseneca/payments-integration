@@ -222,16 +222,6 @@ class TestGatewaySettings(PaymentsTestCase):
 		np_doc.signing_certificate = public_url
 		self.assertRaises(frappe.ValidationError, np_doc.insert)
 
-		fp_bad_ttl = frappe.get_doc(
-			{
-				"doctype": "Fonepay Settings",
-				**FONEPAY_CONFIG,
-				"gateway_name": "_Test Short TTL Fonepay",
-				"qr_validity": 3,
-			}
-		)
-		self.assertRaises(frappe.ValidationError, fp_bad_ttl.insert)
-
 		email = "qr.merchant.reader@example.com"
 		if not frappe.db.exists("User", email):
 			frappe.get_doc(

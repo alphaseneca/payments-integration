@@ -11,7 +11,6 @@
   "column_break_general",
   "api_base_url",
   "merchant_id",
-  "qr_validity",
   "api_credentials_section",
   "api_username",
   "api_password",
@@ -75,14 +74,6 @@
    "in_list_view": 1,
    "label": "Merchant ID",
    "mandatory_depends_on": "eval:doc.enabled"
-  },
-  {
-   "default": "15",
-   "description": "At least 5 minutes.",
-   "fieldname": "qr_validity",
-   "fieldtype": "Int",
-   "label": "QR Validity (Minutes)",
-   "non_negative": 1
   },
   {
    "fieldname": "api_credentials_section",
@@ -200,7 +191,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-08 21:10:40.469420",
+ "modified": "2026-12-17 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Payments Integration",
  "name": "NepalPay Settings",

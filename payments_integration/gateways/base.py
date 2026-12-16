@@ -42,8 +42,9 @@ CUSTOMER_QR = "CPQR"  # Consumer-Presented QR (deferred)
 NFC = "NFC"  # EMV Contactless / NFC (deferred)
 
 DEFAULT_TIMEOUT = 20
-MIN_QR_VALIDITY_MINUTES = 5
-DEFAULT_QR_VALIDITY_MINUTES = 15
+# Every QR code is payable for 2 minutes. Fonepay refuses a QR code as expired after 2 minutes
+# (Fonepay support, 2026-12-17); NCHL states no validity, and NepalPay follows the same rule.
+QR_VALIDITY_MINUTES = 2
 
 
 class GatewayError(frappe.ValidationError):
@@ -197,12 +198,8 @@ class GatewaySettingsMixin:
 		return f"{self.provider_name}-{self.gateway_name}"
 
 	def validate(self):
-		from frappe.utils import cint
-
 		from payments_integration.gateways import get_provider_class
 
-		if self.get("qr_validity") is not None and cint(self.get("qr_validity")) < MIN_QR_VALIDITY_MINUTES:
-			frappe.throw(_("QR validity must be at least {0} minutes.").format(MIN_QR_VALIDITY_MINUTES))
 		get_provider_class(self.provider_name).validate_config(self)
 
 	def on_update(self):

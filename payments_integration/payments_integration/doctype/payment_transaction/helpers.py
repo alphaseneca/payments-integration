@@ -15,13 +15,12 @@ from frappe.utils import add_to_date, cint, flt, now_datetime
 from payments_integration.gateways import get_provider_class, provider_for_settings
 from payments_integration.gateways.base import (
 	CANCELLED,
-	DEFAULT_QR_VALIDITY_MINUTES,
 	DYNAMIC_QR,
 	EXPIRED,
 	FAILED,
-	MIN_QR_VALIDITY_MINUTES,
 	PAID,
 	PROVIDER_SETTINGS_DOCTYPE,
+	QR_VALIDITY_MINUTES,
 )
 
 MAX_PROVIDER_REF_LEN = 25
@@ -260,9 +259,6 @@ def new_payment(
 	settings_doc.client()
 
 	resolved_mode = mode_of_payment or mode_for_provider(resolved_provider)
-	validity = max(
-		cint(settings_doc.get("qr_validity")) or DEFAULT_QR_VALIDITY_MINUTES, MIN_QR_VALIDITY_MINUTES
-	)
 	doc_dict = {
 		"doctype": "Payment Transaction",
 		"provider": resolved_provider,
@@ -274,7 +270,7 @@ def new_payment(
 		"mode_of_payment": resolved_mode,
 		"amount": flt(amount),
 		"currency": currency,
-		"expires_at": add_to_date(now_datetime(), minutes=validity),
+		"expires_at": add_to_date(now_datetime(), minutes=QR_VALIDITY_MINUTES),
 		**values,
 	}
 
