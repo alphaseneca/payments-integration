@@ -1,0 +1,240 @@
+{
+ "actions": [],
+ "autoname": "field:gateway_name",
+ "creation": "2026-12-05 12:30:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "gateway_name",
+  "enabled",
+  "environment",
+  "column_break_general",
+  "api_base_url",
+  "merchant_id",
+  "qr_validity",
+  "api_credentials_section",
+  "api_username",
+  "api_password",
+  "column_break_api",
+  "user_id",
+  "merchant_profile_section",
+  "acquirer_id",
+  "merchant_name",
+  "merchant_category_code",
+  "merchant_city",
+  "column_break_profile",
+  "merchant_postal_code",
+  "store_label",
+  "terminal_id",
+  "security_section",
+  "signing_certificate",
+  "certificate_password",
+  "column_break_callback",
+  "callback_username",
+  "callback_password"
+ ],
+ "fields": [
+  {
+   "description": "Registers the Payment Gateway \"NepalPay-<Name>\".",
+   "fieldname": "gateway_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Gateway Name",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "default": "1",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Enabled"
+  },
+  {
+   "default": "Sandbox",
+   "fieldname": "environment",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Environment",
+   "options": "Sandbox\nProduction"
+  },
+  {
+   "fieldname": "column_break_general",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "api_base_url",
+   "fieldtype": "Data",
+   "label": "Base URL",
+   "mandatory_depends_on": "eval:doc.enabled",
+   "options": "URL"
+  },
+  {
+   "fieldname": "merchant_id",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Merchant ID",
+   "mandatory_depends_on": "eval:doc.enabled"
+  },
+  {
+   "default": "15",
+   "description": "At least 5 minutes.",
+   "fieldname": "qr_validity",
+   "fieldtype": "Int",
+   "label": "QR Validity (Minutes)",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "api_credentials_section",
+   "fieldtype": "Section Break",
+   "label": "API Credentials"
+  },
+  {
+   "fieldname": "api_username",
+   "fieldtype": "Data",
+   "label": "API Username",
+   "mandatory_depends_on": "eval:doc.enabled"
+  },
+  {
+   "fieldname": "api_password",
+   "fieldtype": "Password",
+   "label": "API Password",
+   "mandatory_depends_on": "eval:doc.enabled"
+  },
+  {
+   "fieldname": "column_break_api",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "user_id",
+   "fieldtype": "Data",
+   "label": "User ID",
+   "mandatory_depends_on": "eval:doc.enabled"
+  },
+  {
+   "fieldname": "merchant_profile_section",
+   "fieldtype": "Section Break",
+   "label": "Merchant Profile"
+  },
+  {
+   "fieldname": "acquirer_id",
+   "fieldtype": "Data",
+   "label": "Acquirer ID",
+   "mandatory_depends_on": "eval:doc.enabled"
+  },
+  {
+   "fieldname": "merchant_name",
+   "fieldtype": "Data",
+   "label": "Merchant Name",
+   "length": 25,
+   "mandatory_depends_on": "eval:doc.enabled"
+  },
+  {
+   "fieldname": "merchant_category_code",
+   "fieldtype": "Data",
+   "label": "Merchant Category Code",
+   "length": 4,
+   "mandatory_depends_on": "eval:doc.enabled"
+  },
+  {
+   "fieldname": "merchant_city",
+   "fieldtype": "Data",
+   "label": "City",
+   "mandatory_depends_on": "eval:doc.enabled"
+  },
+  {
+   "fieldname": "column_break_profile",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "merchant_postal_code",
+   "fieldtype": "Data",
+   "label": "Postal Code"
+  },
+  {
+   "fieldname": "store_label",
+   "fieldtype": "Data",
+   "label": "Store Label",
+   "length": 25,
+   "mandatory_depends_on": "eval:doc.enabled"
+  },
+  {
+   "fieldname": "terminal_id",
+   "fieldtype": "Data",
+   "label": "Terminal ID"
+  },
+  {
+   "description": "Certificate for outbound token signing and Basic Auth credentials NCHL sends on callbacks.",
+   "fieldname": "security_section",
+   "fieldtype": "Section Break",
+   "label": "Signing Certificate & Callback"
+  },
+  {
+   "description": "The merchant .pfx file, uploaded as a private file.",
+   "fieldname": "signing_certificate",
+   "fieldtype": "Attach",
+   "label": "Signing Certificate",
+   "mandatory_depends_on": "eval:doc.enabled"
+  },
+  {
+   "fieldname": "certificate_password",
+   "fieldtype": "Password",
+   "label": "Certificate Password"
+  },
+  {
+   "fieldname": "column_break_callback",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "callback_username",
+   "fieldtype": "Data",
+   "label": "Callback Username",
+   "mandatory_depends_on": "eval:doc.enabled"
+  },
+  {
+   "fieldname": "callback_password",
+   "fieldtype": "Password",
+   "label": "Callback Password",
+   "mandatory_depends_on": "eval:doc.enabled"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-08 21:10:40.469420",
+ "modified_by": "Administrator",
+ "module": "Payments Integration",
+ "name": "NepalPay Settings",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

@@ -1,0 +1,251 @@
+{% extends "templates/web.html" %}
+
+{% block title %}{{ _("Pay with QR") }}{% endblock %}
+
+{% block page_content %}
+<div class="container my-5" style="max-width: 440px;">
+	<div class="card shadow-sm">
+		<div class="card-body text-center p-4">
+			{% if error_message %}
+				<h4 class="mb-2">{{ _("Unavailable") }}</h4>
+				<p class="text-muted mb-0">{{ error_message }}</p>
+			{% elif paid %}
+				<span class="indicator-pill green mb-3">{{ _("Paid") }}</span>
+				<h4 class="mb-1">{{ frappe.utils.fmt_money(amount, currency=currency) }}</h4>
+				<p class="text-muted small mb-0">{{ reference_label }}</p>
+			{% else %}
+				<h4 class="mb-1">{{ _("Pay with {0}", [_(provider or "")]) }}</h4>
+				<p class="text-muted small mb-3">{{ reference_label }}</p>
+				<div id="qr-checkout-code" style="max-width: 260px; margin: 0 auto;">
+					{% if qr_svg %}{{ qr_svg | safe }}{% else %}<p class="text-muted small py-5 mb-0">{{ _("Generating payment QR...") }}</p>{% endif %}
+				</div>
+				<div class="mt-3" style="font-size: 1.5rem; font-weight: 600;">
+					{{ frappe.utils.fmt_money(amount, currency=currency) }}
+				</div>
+				{% if account_label %}
+					<div class="text-muted small">{{ account_label }}</div>
+				{% endif %}
+				<div id="qr-checkout-status" class="mt-3">
+					<span class="indicator-pill orange">{{ _("Waiting for payment") }}</span>
+					<div id="qr-checkout-timer" class="text-muted small mt-1"></div>
+				</div>
+				<div id="qr-checkout-actions" class="mt-3 d-none">
+					<button type="button" id="qr-checkout-retry" class="btn btn-primary btn-sm">
+						{{ _("Generate New QR") }}
+					</button>
+				</div>
+			{% endif %}
+		</div>
+	</div>
+</div>
+
+{% if not error_message and not paid %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+	// Guests get no realtime events, so the page reads the state our server keeps.
+	// That read never calls the payment provider: the server's listener does.
+	const REFRESH_INTERVAL_MS = 5000;
+
+	const params = {
+		pr: {{ (pr or "") | tojson }},
+		tx: {{ (tx or "") | tojson }},
+		sig: {{ sig | tojson }},
+		redirect_to: {{ (redirect_to or "") | tojson }},
+		needs_issue: {{ (needs_issue or false) | tojson }},
+		remaining_seconds: {{ (remaining_seconds if remaining_seconds is not none else none) | tojson }}
+	};
+	const code_el = document.getElementById("qr-checkout-code");
+	const status_el = document.getElementById("qr-checkout-status");
+	const actions_el = document.getElementById("qr-checkout-actions");
+	const retry_btn = document.getElementById("qr-checkout-retry");
+
+	let refresh = null;
+	let clock = null;
+	let scanned = false;
+	let settled = false;
+	let deadline =
+		params.remaining_seconds !== null ? Date.now() + Number(params.remaining_seconds) * 1000 : null;
+
+	const size_qr_svg = () => {
+		const svg = code_el?.querySelector("svg");
+		if (svg) {
+			svg.style.width = "100%";
+			svg.style.height = "auto";
+			svg.style.display = "block";
+		}
+	};
+	size_qr_svg();
+
+	const stop_watchers = () => {
+		clearInterval(refresh);
+		clearInterval(clock);
+		refresh = null;
+		clock = null;
+	};
+
+	const parse_error = (data) => {
+		try {
+			const msgs = JSON.parse(data?._server_messages || "[]");
+			if (msgs.length) {
+				const first = JSON.parse(msgs[0]);
+				if (first?.message) return first.message;
+			}
+		} catch (e) {}
+		return data?.exc_type || "{{ _('Unable to process QR payment.') }}";
+	};
+
+	const post_json = (method, payload) =>
+		fetch(`/api/method/${method}`, {
+			method: "POST",
+			headers: {
+				"Content-Type": "application/json",
+				"X-Frappe-CSRF-Token": (window.frappe && window.frappe.csrf_token) || ""
+			},
+			body: JSON.stringify(payload)
+		}).then(async (r) => {
+			const data = await r.json().catch(() => ({}));
+			if (!r.ok) throw new Error(parse_error(data));
+			return data;
+		});
+
+	const set_status_pill = (color, text, detail_text = "") => {
+		status_el.innerHTML = "";
+		const pill = document.createElement("span");
+		pill.className = `indicator-pill ${color}`;
+		pill.textContent = text;
+		status_el.appendChild(pill);
+		if (detail_text) {
+			const detail = document.createElement("div");
+			detail.className = "text-muted small mt-1";
+			detail.textContent = detail_text;
+			status_el.appendChild(detail);
+		}
+	};
+
+	const countdown_text = () => {
+		if (deadline === null) return "";
+		const seconds = Math.max(0, Math.round((deadline - Date.now()) / 1000));
+		const clock_text = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+		return `{{ _('Expires in') }} ${clock_text}`;
+	};
+
+	const render_countdown = () => {
+		if (settled) return;
+		if (scanned) {
+			set_status_pill("blue", "{{ _('QR Scanned — Waiting for payment') }}", countdown_text());
+		} else {
+			set_status_pill("orange", "{{ _('Waiting for payment') }}", countdown_text());
+		}
+	};
+
+	const check_status = () => {
+		const payload = { sig: params.sig };
+		if (params.pr) payload.pr = params.pr;
+		if (params.tx) payload.tx = params.tx;
+		return post_json("payments_integration.checkout.get_checkout_status", payload)
+			.then(({ message }) => {
+				if (!message) return;
+				if (typeof message.remaining_seconds === "number") {
+					deadline = Date.now() + message.remaining_seconds * 1000;
+				}
+				if (message.paid) {
+					settled = true;
+					stop_watchers();
+					actions_el.classList.add("d-none");
+					set_status_pill("green", "{{ _('Paid') }}");
+					const next_url = message.redirect_to || params.redirect_to;
+					if (next_url) {
+						setTimeout(() => window.location.assign(next_url), 800);
+					}
+					return;
+				}
+				scanned = Boolean(message.scanned);
+				if (message.tx_status === "Pending") {
+					if (message.qr_svg) {
+						code_el.innerHTML = message.qr_svg;
+						size_qr_svg();
+					}
+					render_countdown();
+					return;
+				}
+				if (message.tx_status === "Verification Pending") {
+					set_status_pill("yellow", "{{ _('Verification Pending') }}");
+					return;
+				}
+				if (message.tx_status) {
+					settled = true;
+					stop_watchers();
+					const msg = document.createElement("p");
+					msg.className = "text-muted small py-4 mb-0";
+					msg.textContent =
+						message.tx_status === "Needs Review"
+							? "{{ _('Your payment was received and is being checked.') }}"
+							: "{{ _('This QR code is no longer active.') }}";
+					code_el.replaceChildren(msg);
+					set_status_pill("red", message.tx_status);
+					if (params.pr && ["Expired", "Failed"].includes(message.tx_status)) {
+						actions_el.classList.remove("d-none");
+					}
+				}
+			})
+			.catch(() => {});
+	};
+
+	const start_watching = () => {
+		stop_watchers();
+		scanned = false;
+		settled = false;
+		render_countdown();
+		clock = setInterval(render_countdown, 1000);
+		refresh = setInterval(check_status, REFRESH_INTERVAL_MS);
+	};
+
+	const issue_qr = () => {
+		stop_watchers();
+		actions_el.classList.add("d-none");
+		const loading = document.createElement("p");
+		loading.className = "text-muted small py-5 mb-0";
+		loading.textContent = "{{ _('Generating payment QR...') }}";
+		code_el.replaceChildren(loading);
+		set_status_pill("orange", "{{ _('Waiting for payment') }}");
+		post_json("payments_integration.checkout.issue_checkout_qr", { pr: params.pr, sig: params.sig })
+			.then(({ message }) => {
+				if (message && message.qr_svg) {
+					code_el.innerHTML = message.qr_svg;
+					size_qr_svg();
+				}
+				if (typeof message?.remaining_seconds === "number") {
+					deadline = Date.now() + message.remaining_seconds * 1000;
+				}
+				if (message && message.paid) {
+					settled = true;
+					stop_watchers();
+					set_status_pill("green", "{{ _('Paid') }}");
+					return;
+				}
+				start_watching();
+			})
+			.catch((err) => {
+				stop_watchers();
+				const msg = document.createElement("p");
+				msg.className = "text-muted small py-4 mb-0";
+				msg.textContent = err?.message || "{{ _('Unable to generate QR code.') }}";
+				code_el.replaceChildren(msg);
+				set_status_pill("red", "{{ _('Unavailable') }}");
+				if (params.pr) actions_el.classList.remove("d-none");
+			});
+	};
+
+	retry_btn?.addEventListener("click", () => {
+		if (params.pr) issue_qr();
+	});
+
+	if (params.needs_issue && params.pr) {
+		issue_qr();
+	} else {
+		start_watching();
+	}
+});
+</script>
+{% endif %}
+{% endblock %}
