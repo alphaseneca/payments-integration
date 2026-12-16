@@ -17,17 +17,18 @@ jobs:
     name: Server tests
     runs-on: ubuntu-latest
 
+    # Docker Hub images through Google's mirror: Docker Hub throttles GitHub's runners.
     services:
       redis-cache:
-        image: redis:alpine
+        image: mirror.gcr.io/library/redis:alpine
         ports:
           - 13000:6379
       redis-queue:
-        image: redis:alpine
+        image: mirror.gcr.io/library/redis:alpine
         ports:
           - 11000:6379
       mariadb:
-        image: mariadb:11.8
+        image: mirror.gcr.io/library/mariadb:11.8
         env:
           MYSQL_ROOT_PASSWORD: root
         ports:
