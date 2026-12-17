@@ -19,7 +19,7 @@ and hosted checkout links (`/qr_checkout`).
   notices for every open QR code (Fonepay's WebSocket, NCHL's confirmation call) and
   asks the provider for the status only when a check is due: at once after a payment
   notice (and once more 30 seconds later before cancelling), 2 minutes after a scan,
-  and at the QR code's expiry. Desk and POS windows show the result through Frappe's
+  and at the QR code's expiry. Every QR code is payable for 2 minutes. Desk and POS windows show the result through Frappe's
   realtime events; see [docs/configuration.md](docs/configuration.md#how-payments-are-confirmed).
 - **Server-Verified Settlement (`Payment Transaction`)**: Client events never mark
   a transaction `Paid`. Every settlement is verified against the gateway under a row
@@ -37,7 +37,7 @@ and hosted checkout links (`/qr_checkout`).
 ## Install
 
 ```bash
-bench get-app <url-of-this-repo> --branch main
+bench get-app https://github.com/alphaseneca/payments-integration.git --branch main
 bench --site <site> install-app payments_integration
 ```
 

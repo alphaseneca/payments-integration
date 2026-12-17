@@ -20,7 +20,7 @@
      A payment found then goes on the sale if that sale is still open and still owes
      at least that much; otherwise the cashier is told to find it in Payment Transactions.
    If the provider cannot be reached, the transaction stays open for the server's next
-   check.
+   check. A payment still on no sale a day after it was paid is held as Needs Review.
 
 On `Sales Invoice` / `POS Invoice` submit, every QR-mode row with a positive amount must
 reference a **Paid** `Payment Transaction` for the same company, currency, mode of
